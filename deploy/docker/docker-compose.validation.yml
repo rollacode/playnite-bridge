@@ -14,7 +14,7 @@ services:
     security_opt: [no-new-privileges:true]
     pids_limit: 128
     stop_grace_period: 60s
-    ports: ["127.0.0.1:29822:19822"]
+    ports: ["127.0.0.1:${VALIDATION_PORT:-29822}:19822"]
     volumes:
       - type: bind
         source: ${VALIDATION_DATA_PATH:?Set an EMPTY validation directory}

@@ -122,6 +122,24 @@ artwork, registrations, existing client reconnection and a new test edit.
 Keep the original directory until recovery is proven. For a rehearsal, use an
 isolated Compose project and a different loopback port, without real clients.
 
+For an isolated validation restore, first restore the archive to `RESTORE_ROOT`,
+then create an environment file outside the repository with the restored data
+path and an unused port such as 39822. The restored data needs container UID 10001
+ownership before starting it:
+
+```bash
+sudo chown -R 10001:10001 /path/to/RESTORE_ROOT/data
+printf 'VALIDATION_DATA_PATH=%s/data\nVALIDATION_PORT=39822\n' \
+  /path/to/RESTORE_ROOT > /path/to/RESTORE_ROOT/restore.env
+sudo docker compose --project-name playnite-bridge-restore \
+  --env-file /path/to/RESTORE_ROOT/restore.env \
+  -f docker-compose.validation.yml up -d --wait --wait-timeout 120
+curl --fail http://127.0.0.1:39822/api/dashboard/overview
+```
+
+Stop this restore rehearsal with the same `--project-name`, `--env-file` and
+Compose file followed by `down`. It has its own network and no Docker volume.
+
 ## Update and rollback
 
 1. Select an explicit upstream tag/commit and review its schema and sync changes.

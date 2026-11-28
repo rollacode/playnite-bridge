@@ -74,7 +74,8 @@ build output and the HTTP test's JSON output. Do not share credentials.
 - [x] Full incremental pull returns all 1,000 identities with the corrected image.
 - [x] Restart/recreation preserves the validation data (1,000 games and two clients).
 - [x] Owner-run backup stops/copies/restarts correctly and creates a verified archive.
-- [ ] Restore the archive into a new directory and test it with a separate project and port.
+- [x] Restore archive verification succeeds into a new directory without touching the active container.
+- [ ] Start the restored data as a separate Compose project and loopback port.
 - [ ] Existing clients reconnect after restoration without re-registering.
 - [ ] Private route works from desktop, secondary client and phone; an unauthorised device
       cannot reach it. No public forwarding or public reverse-proxy route exists.

@@ -101,6 +101,12 @@ If you lose the terminal variable, use the printed directory path for `test.env`
 The production installation is a separate, owner-controlled step in
 [OPERATIONS.md](docs/OPERATIONS.md).
 
+## Restore rehearsal
+
+Restore into a new directory and run it as a separate Compose project and loopback
+port. This confirms a backup can become a running service without changing the
+active validation instance. See OPERATIONS.md for the exact owner-run procedure.
+
 ## Local checks already available without Docker
 
 ```bash
