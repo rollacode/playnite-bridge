@@ -228,8 +228,7 @@ async fn pull(
 
         match query.entity_type.as_deref().unwrap_or("games") {
             "games" => {
-                let (games, has_more) = db::games::changed_since(&db, since, limit)?;
-                let cursor = games.last().and_then(|g| g.updated_at.clone()).unwrap_or_else(|| since.to_string());
+                let (games, has_more, cursor) = db::games::changed_since(&db, since, limit)?;
                 let items = games.into_iter().map(|g| serde_json::to_value(g).unwrap_or_default()).collect();
                 Ok(SyncPullResponse { items, cursor, has_more })
             }

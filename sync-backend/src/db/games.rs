@@ -320,7 +320,20 @@ pub fn unsyncable_count(db: &Db) -> AppResult<i64> {
     Ok(conn.query_row("SELECT COUNT(*) FROM games WHERE canonical_key IS NULL", [], |row| row.get(0))?)
 }
 
-pub fn changed_since(db: &Db, since: &str, limit: i64) -> AppResult<(Vec<Game>, bool)> {
+// Pull cursors are opaque strings to the released Windows client. A timestamp
+// alone cannot identify a page boundary when multiple rows share that timestamp.
+pub fn changed_since(db: &Db, since: &str, limit: i64) -> AppResult<(Vec<Game>, bool, String)> {
+    if !(1..=5000).contains(&limit) {
+        return Err(AppError::BadRequest("limit must be between 1 and 5000".into()));
+    }
+    let (timestamp, after_id): (String, Option<String>) = if let Some(encoded) = since.strip_prefix("games-v1:") {
+        let (timestamp, id): (String, String) = serde_json::from_str(encoded)
+            .map_err(|_| AppError::BadRequest("Invalid games pull cursor".into()))?;
+        (timestamp, Some(id))
+    } else {
+        // Accept existing timestamp-only checkpoints, including the initial epoch.
+        (since.to_string(), None)
+    };
     let conn = db.lock().unwrap();
     let fetch_limit = limit + 1;
     let mut stmt = conn.prepare(
@@ -329,10 +342,12 @@ pub fn changed_since(db: &Db, since: &str, limit: i64) -> AppResult<(Vec<Game>, 
                 favorite, hidden, completion_status, version,
                 playtime, play_count, last_activity, created_at, updated_at,
                 cover_hash, icon_hash, background_hash
-         FROM games WHERE updated_at > ?1 ORDER BY updated_at ASC LIMIT ?2"
+         FROM games
+         WHERE updated_at > ?1 OR (updated_at = ?1 AND ?2 IS NOT NULL AND id > ?2)
+         ORDER BY updated_at ASC, id ASC LIMIT ?3"
     )?;
 
-    let games = stmt.query_map(rusqlite::params![since, fetch_limit], game_from_row)?
+    let games = stmt.query_map(rusqlite::params![timestamp, after_id, fetch_limit], game_from_row)?
         .collect::<Result<Vec<_>, _>>()?;
 
     let has_more = games.len() as i64 > limit;
@@ -343,7 +358,16 @@ pub fn changed_since(db: &Db, since: &str, limit: i64) -> AppResult<(Vec<Game>, 
         load_links(&conn, game)?;
     }
 
-    Ok((games, has_more))
+    let cursor = match games.last() {
+        Some(game) => {
+            let timestamp = game.updated_at.as_ref()
+                .ok_or_else(|| AppError::Internal("Game has no update timestamp".into()))?;
+            format!("games-v1:{}", serde_json::to_string(&(timestamp, &game.id))
+                .map_err(|e| AppError::Internal(e.to_string()))?)
+        }
+        None => since.to_string(),
+    };
+    Ok((games, has_more, cursor))
 }
 
 fn game_from_row(row: &rusqlite::Row) -> rusqlite::Result<Game> {
@@ -451,5 +475,78 @@ mod tests {
 
         assert_eq!(after_stale.completion_status, Some("Abandoned".into()));
         assert_eq!(after_stale.updated_at, before_stale.updated_at);
+    }
+}
+
+#[cfg(test)]
+mod pagination_tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    fn database() -> Db {
+        let db = crate::db::open_in_memory().unwrap();
+        crate::db::migrations::run(&db).unwrap();
+        {
+            let conn = db.lock().unwrap();
+            // Reverse insertion order ensures ordering is explicit, not accidental.
+            for i in (0..1001).rev() {
+                conn.execute(
+                    "INSERT INTO games (id, name, updated_at) VALUES (?1, 'Test', ?2)",
+                    rusqlite::params![format!("game-{i:04}"), "2026-01-01 12:00:00"],
+                ).unwrap();
+            }
+        }
+        db
+    }
+
+    #[test]
+    fn pages_through_equal_timestamps_without_loss_or_duplicates() {
+        let db = database();
+        for limit in [1, 7, 500, 1001, 5000] {
+            let mut cursor = "1970-01-01T00:00:00Z".to_string();
+            let mut ids = HashSet::new();
+            loop {
+                let (games, more, next) = changed_since(&db, &cursor, limit).unwrap();
+                assert!(games.len() <= limit as usize);
+                assert_ne!(cursor, next);
+                for game in games {
+                    assert!(ids.insert(game.id), "duplicate game across pages");
+                }
+                cursor = next;
+                if !more { break; }
+                assert!(ids.len() < 1001, "pagination failed to terminate");
+            }
+            assert_eq!(ids.len(), 1001);
+            let (empty, more, next) = changed_since(&db, &cursor, limit).unwrap();
+            assert!(empty.is_empty());
+            assert!(!more);
+            assert_eq!(cursor, next);
+        }
+    }
+
+    #[test]
+    fn persisted_cursor_receives_a_later_update() {
+        let db = database();
+        let (_, _, cursor) = changed_since(&db, "1970-01-01T00:00:00Z", 5000).unwrap();
+        db.lock().unwrap().execute(
+            "UPDATE games SET updated_at = '2026-01-01 12:00:01' WHERE id = 'game-0000'", [],
+        ).unwrap();
+        let (games, more, _) = changed_since(&db, &cursor, 500).unwrap();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].id, "game-0000");
+        assert!(!more);
+    }
+
+    #[test]
+    fn legacy_timestamp_and_invalid_inputs() {
+        let db = database();
+        let (games, more, cursor) = changed_since(&db, "2026-01-01 12:00:00", 500).unwrap();
+        assert!(games.is_empty());
+        assert!(!more);
+        assert_eq!(cursor, "2026-01-01 12:00:00");
+        for limit in [0, -1, 5001, i64::MAX] {
+            assert!(matches!(changed_since(&db, "1970-01-01T00:00:00Z", limit), Err(AppError::BadRequest(_))));
+        }
+        assert!(matches!(changed_since(&db, "games-v1:invalid", 500), Err(AppError::BadRequest(_))));
     }
 }
