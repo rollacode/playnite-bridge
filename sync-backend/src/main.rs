@@ -5,7 +5,9 @@ mod error;
 mod models;
 mod db;
 mod api;
+#[cfg(feature = "gui")]
 mod tray;
+#[cfg(feature = "gui")]
 mod autostart;
 
 use clap::Parser;
@@ -36,6 +38,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .init();
 
     let cli = Cli::parse();
+    #[cfg(not(feature = "gui"))]
+    if !cli.headless {
+        return Err("This build requires --headless".into());
+    }
 
     // Load config
     let cfg = if cli.config.exists() {
@@ -54,13 +60,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Generate admin key if needed
     let admin_key = generate_or_load_admin_key(&database)?;
-    tracing::info!("Admin API key: {admin_key}");
+    tracing::info!("Admin key persisted in the database (not logged)");
 
     let port = cfg.server.port;
 
     // Registration code
     let registration_code = generate_or_load_registration_code(&database)?;
-    tracing::info!("Registration code: {registration_code}");
+    tracing::info!("Registration code available in dashboard Settings (not logged)");
 
     // Detect Tailscale
     let network = detect_network(port);
@@ -99,6 +105,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Start HTTP server on a background thread
     let addr = format!("{}:{}", cfg.server.host, port);
+    if cli.headless {
+        let rt = tokio::runtime::Runtime::new()?;
+        rt.block_on(async move {
+            let listener = tokio::net::TcpListener::bind(&addr).await?;
+            tracing::info!("Listening on http://{addr} (headless)");
+            axum::serve(listener, app)
+                .with_graceful_shutdown(shutdown_signal())
+                .await
+        })?;
+        return Ok(());
+    }
+
     let server_addr = addr.clone();
     std::thread::spawn(move || {
         let rt = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
@@ -113,16 +131,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Wait for server to be ready
     std::thread::sleep(std::time::Duration::from_millis(300));
 
-    if cli.headless {
-        tracing::info!("Running in headless mode. Press Ctrl+C to stop.");
-        // Block forever in headless mode
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(3600));
-        }
-    } else {
-        // Tray + webview window on main thread (Windows GUI requires main thread)
-        tray::run(port)?;
-    }
+    #[cfg(feature = "gui")]
+    tray::run(port)?;
 
     Ok(())
 }
@@ -216,4 +226,24 @@ fn generate_or_load_admin_key(db: &db::Db) -> Result<String, Box<dyn std::error:
         )?;
         Ok(key)
     }
+}
+
+// Docker sends SIGTERM. Drain HTTP requests before dropping the database.
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c().await.expect("Failed to install Ctrl+C handler");
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("Failed to install SIGTERM handler")
+            .recv().await;
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+    tracing::info!("Shutdown requested; draining HTTP requests");
 }

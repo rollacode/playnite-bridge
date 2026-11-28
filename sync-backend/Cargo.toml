@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "Sync backend for Playnite Bridge — aggregates game libraries across machines"
 
+[features]
+default = ["gui"]
+gui = ["dep:tao", "dep:wry", "dep:tray-icon", "dep:image"]
+
 [dependencies]
 axum = { version = "0.8", features = ["macros"] }
 tokio = { version = "1", features = ["full"] }
@@ -19,10 +23,10 @@ tower-http = { version = "0.6", features = ["cors", "fs"] }
 rand = "0.8"
 thiserror = "2"
 clap = { version = "4", features = ["derive"] }
-tao = "0.34"
-wry = "0.49"
-tray-icon = "0.19"
-image = { version = "0.25", default-features = false, features = ["png"] }
+tao = { version = "0.34", optional = true }
+wry = { version = "0.49", optional = true }
+tray-icon = { version = "0.19", optional = true }
+image = { version = "0.25", optional = true, default-features = false, features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
