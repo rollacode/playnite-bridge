@@ -1,0 +1,17 @@
+# Build-context allowlist, relative to repository root.
+**
+!sync-backend/
+!sync-backend/Cargo.toml
+!sync-backend/Cargo.lock
+!sync-backend/src/
+!sync-backend/src/**
+!sync-backend/migrations/
+!sync-backend/migrations/**
+!sync-backend/static/
+!sync-backend/static/**
+!sync-backend/icon_tray.png
+!LICENSE
+!deploy/
+!deploy/docker/
+!deploy/docker/Dockerfile
+!deploy/docker/UPSTREAM_VERSION

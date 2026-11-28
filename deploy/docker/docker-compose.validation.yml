@@ -1,0 +1,35 @@
+# A separate disposable project. Never combine this file with production Compose.
+name: playnite-bridge-validation
+services:
+  playnite-bridge:
+    image: playnite-bridge:1.5.3-headless.2
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    restart: "no"
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    stop_grace_period: 60s
+    ports: ["127.0.0.1:29822:19822"]
+    volumes:
+      - type: bind
+        source: ${VALIDATION_DATA_PATH:?Set an EMPTY validation directory}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config.toml
+        target: /etc/playnite-bridge/config.toml
+        read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m,mode=1777"]
+    labels:
+      traefik.enable: "false"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "2"

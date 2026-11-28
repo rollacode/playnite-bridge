@@ -1,0 +1,13 @@
+[server]
+host = "0.0.0.0"
+port = 19822
+
+[database]
+path = "/data/playnite-sync.db"
+
+[discovery]
+enabled = false
+service_name = "Playnite Sync"
+
+# discovery/sync config fields are currently unused by upstream.
+# Do not rely on them for discovery, batch limits or log retention.

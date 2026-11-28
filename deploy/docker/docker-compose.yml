@@ -1,0 +1,47 @@
+name: playnite-bridge
+services:
+  playnite-bridge:
+    image: ${PLAYNITE_IMAGE:-playnite-bridge:1.5.3-headless.2}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        SOURCE_REVISION: ${SOURCE_REVISION:-uncommitted}
+        RUST_IMAGE: ${RUST_IMAGE:-rust:1.94.0-bookworm}
+        RUNTIME_IMAGE: ${RUNTIME_IMAGE:-debian:bookworm-slim}
+    restart: unless-stopped
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    stop_grace_period: 60s
+    environment:
+      RUST_LOG: playnite_sync=info,tower_http=warn
+    ports:
+      # Loopback only. Do not use 0.0.0.0 or an IPv6 wildcard.
+      - "${PLAYNITE_BIND_IP:-127.0.0.1}:${PLAYNITE_PORT:-19822}:19822/tcp"
+    volumes:
+      - type: bind
+        source: ${PLAYNITE_DATA_PATH:?Set PLAYNITE_DATA_PATH in .env}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config.toml
+        target: /etc/playnite-bridge/config.toml
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    labels:
+      traefik.enable: "false"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    # Dedicated ordinary bridge network for this project.
+    networks: [default]
