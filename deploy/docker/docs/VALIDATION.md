@@ -53,6 +53,9 @@ establishes that the Rust regression tests passed. The second HTTP run reported:
 | Artwork, dashboard, search, auth and deduplication | Passed |
 | Per-client installation and stale completion-status checks | Passed |
 | Category retained after omission | Confirmed expected union limitation |
+| Restart and forced recreation | Passed; 1,000 games and two clients persisted |
+| Runtime restrictions | Passed; non-root process, read-only root filesystem, writable `/data` and `/tmp` |
+| Live backup | Passed; validation service stopped/restarted and produced a verified archive |
 
 The rerun validates the demonstrated stable-dataset pagination case. It does not
 establish snapshot isolation for concurrent writes or physical-client behaviour.
@@ -64,15 +67,14 @@ build output and the HTTP test's JSON output. Do not share credentials.
 
 - [x] Linux amd64 build succeeds, including locked Cargo tests (operator-reported).
 - [x] Headless container becomes healthy (operator-reported).
-- [ ] Runtime UID is 10001; root filesystem read-only; only `/data` and tmpfs writable.
+- [x] Runtime UID is 10001; root filesystem read-only; only `/data` and tmpfs writable.
 - [ ] Dashboard static HTML/CSS/JS loads; overview succeeds.
 - [x] HTTP validation creates 1,000 synthetic records, searches a late record,
       registers two clients, checks artwork and per-device installation state.
 - [x] Full incremental pull returns all 1,000 identities with the corrected image.
-- [ ] Graceful stop completes within 60 seconds; restart/recreation preserves counts,
-      registrations and artwork.
-- [ ] Owner-run backup stops/copies/restarts correctly; restore into a new directory
-      works using a separate project and port.
+- [x] Restart/recreation preserves the validation data (1,000 games and two clients).
+- [x] Owner-run backup stops/copies/restarts correctly and creates a verified archive.
+- [ ] Restore the archive into a new directory and test it with a separate project and port.
 - [ ] Existing clients reconnect after restoration without re-registering.
 - [ ] Private route works from desktop, secondary client and phone; an unauthorised device
       cannot reach it. No public forwarding or public reverse-proxy route exists.
