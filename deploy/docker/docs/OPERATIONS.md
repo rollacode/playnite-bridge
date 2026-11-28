@@ -83,6 +83,17 @@ retention: seven daily, four weekly and three monthly verified copies, plus the
 last backup before each upgrade. Retention deletion is deliberately not automated
 here. Test restoration periodically; merely having archives is insufficient.
 
+To test the live backup logic against an isolated Compose project, pass its file
+and environment explicitly. This prevents the script from selecting a production
+container by accident:
+
+```bash
+sudo python3 scripts/backup.py \
+  --compose-file docker-compose.validation.yml \
+  --env-file /path/to/validation/test.env \
+  backup /path/to/validation/backups
+```
+
 ## Restore without overwriting the current database
 
 ```bash

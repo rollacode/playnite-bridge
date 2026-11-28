@@ -14,11 +14,12 @@ import tempfile
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
+COMPOSE_OPTIONS = []
 
 
 def compose(*args):
     return subprocess.check_output(
-        ["docker", "compose", *args], cwd=ROOT, text=True
+        ["docker", "compose", *COMPOSE_OPTIONS, *args], cwd=ROOT, text=True
     ).strip()
 
 
@@ -127,8 +128,15 @@ def backup(destination):
 
 
 def main():
+    global COMPOSE_OPTIONS
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compose-file", type=Path,
+                        help="alternate Compose file for an isolated project")
+    parser.add_argument("--env-file", type=Path,
+                        help="Compose environment file used by the selected project")
+    parser.add_argument("--project-name",
+                        help="project name when the Compose file does not declare one")
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("backup")
     b.add_argument("directory", type=Path)
@@ -138,6 +146,12 @@ def main():
     r.add_argument("archive", type=Path)
     r.add_argument("destination", type=Path, help="NEW restore directory; must not exist")
     args = parser.parse_args()
+    if args.compose_file:
+        COMPOSE_OPTIONS.extend(["--file", str(args.compose_file.resolve())])
+    if args.env_file:
+        COMPOSE_OPTIONS.extend(["--env-file", str(args.env_file.resolve())])
+    if args.project_name:
+        COMPOSE_OPTIONS.extend(["--project-name", args.project_name])
     if args.command == "backup":
         backup(args.directory)
     elif args.command == "verify":
