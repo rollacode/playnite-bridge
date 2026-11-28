@@ -49,12 +49,4 @@ python3 tests/source_checks.py
 docker compose config --quiet
 ```
 
-## Backup and restore
-
-Use the supplied verified backup tool before updates or substantial library
-changes. See [operations](docs/OPERATIONS.md) for backup, restore, and update
-commands.
-
-## Windows clients
-
-See [Windows client setup](docs/WINDOWS.md).
+Use `python3 scripts/backup.py --help` for the supplied backup and restore tool.
