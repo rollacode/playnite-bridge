@@ -149,3 +149,10 @@ Now the Xbox/Legion/ROG button opens Playnite in fullscreen. To remove: click Un
 ## License
 
 [MIT](LICENSE)
+
+## Self-hosted Docker backend (experimental)
+
+See [Docker deployment](deploy/docker/README.md) for the private, persistent Linux
+backend, operator-reported validation and known sync/security limitations.
+The corrected image passed the demonstrated 1,000-game pagination case. Physical
+Windows clients, recovery and private-network access still require validation.
