@@ -45,13 +45,3 @@ auth.json
 ## Reference source (large)
 reference/
 NUL
-
-## Self-hosted runtime state
-.env
-.env.*
-**/target/
-__pycache__/
-*.pyc
-*.db
-*.db-shm
-*.db-wal
