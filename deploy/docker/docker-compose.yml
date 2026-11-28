@@ -36,12 +36,8 @@ services:
           create_host_path: false
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m,mode=1777
-    labels:
-      traefik.enable: "false"
     logging:
       driver: json-file
       options:
         max-size: 10m
         max-file: "3"
-    # Dedicated ordinary bridge network for this project.
-    networks: [default]

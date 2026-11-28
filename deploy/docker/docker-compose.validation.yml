@@ -26,8 +26,6 @@ services:
         target: /etc/playnite-bridge/config.toml
         read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=16m,mode=1777"]
-    labels:
-      traefik.enable: "false"
     logging:
       driver: json-file
       options:

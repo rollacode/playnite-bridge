@@ -20,7 +20,7 @@ COPY --from=build /build/sync-backend/static /opt/playnite-bridge/static
 COPY deploy/docker/UPSTREAM_VERSION /opt/playnite-bridge/UPSTREAM_VERSION
 COPY LICENSE /opt/playnite-bridge/LICENSE
 RUN chmod -R a+rX /opt/playnite-bridge
-LABEL org.opencontainers.image.source="https://github.com/chri55w/playnite-bridge" \
+LABEL org.opencontainers.image.source="https://github.com/rollacode/playnite-bridge" \
       org.opencontainers.image.revision="${SOURCE_REVISION}" \
       org.opencontainers.image.version="1.5.3-headless.5"
 ENV HOME=/data
