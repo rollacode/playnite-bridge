@@ -1,7 +1,7 @@
 name: playnite-bridge
 services:
   playnite-bridge:
-    image: ${PLAYNITE_IMAGE:-playnite-bridge:1.5.3-headless.2}
+    image: ${PLAYNITE_IMAGE:-playnite-bridge:1.5.3-headless.5}
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile

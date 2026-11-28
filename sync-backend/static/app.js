@@ -285,11 +285,115 @@ const gamesLimit = 50;
 let gamesTotalCount = 0;
 let gamesLoading = false;
 let gamesAllLoaded = false;
+let gamesView = localStorage.getItem('playnite-library-view') === 'list' ? 'list' : 'covers';
+
+function gameCover(g) {
+    const image = g.coverHash
+        ? `<img src="${BASE}/images/${encodeURIComponent(g.coverHash)}" alt="" loading="lazy" onerror="this.parentElement.classList.add('game-cover-missing');this.remove()">`
+        : '';
+    const initial = esc((g.name || '?').trim().charAt(0).toUpperCase());
+    return `<div class="game-cover">${image}<span class="game-cover-placeholder">${initial}</span></div>`;
+}
+
+function gameCard(g) {
+    return `<article class="game-card" title="${esc(g.name)}">
+        ${gameCover(g)}
+        <div class="game-card-body">
+            <div class="game-card-title">${esc(g.name)}</div>
+            <div class="game-card-meta">
+                ${g.source ? `<span class="badge badge-source">${esc(g.source)}</span>` : ''}
+                <span>${formatHours(g.playtime)}</span>
+            </div>
+        </div>
+    </article>`;
+}
+
+function gameListRow(g) {
+    return `<tr>
+        <td style="font-weight:500;color:var(--text-bright)">${esc(g.name)}</td>
+        <td>${g.source ? `<span class="badge badge-source">${esc(g.source)}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
+        <td style="font-family:var(--font-mono);font-size:11px">${formatHours(g.playtime)}</td>
+        <td style="font-size:11px">${timeAgo(g.lastActivity)}</td>
+        <td style="font-size:11px;color:var(--text-dim)">${esc(g.completionStatus) || '—'}</td>
+    </tr>`;
+}
+
+function gamesQuery(limit, offset) {
+    const params = new URLSearchParams({
+        limit, offset,
+        sort: document.getElementById('game-sort').value,
+    });
+    params.set('descending', params.get('sort') !== 'name' ? 'true' : 'false');
+    const search = document.getElementById('game-search').value;
+    const source = document.getElementById('game-source-filter').value;
+    if (search) params.set('q', search);
+    if (source) params.set('source', source);
+    return params;
+}
+
+function setGamesView(view) {
+    gamesView = view === 'list' ? 'list' : 'covers';
+    localStorage.setItem('playnite-library-view', gamesView);
+    document.getElementById('games-grid').hidden = gamesView !== 'covers';
+    document.getElementById('games-list-view').hidden = gamesView !== 'list';
+    document.getElementById('games-view-covers').classList.toggle('active', gamesView === 'covers');
+    document.getElementById('games-view-list').classList.toggle('active', gamesView === 'list');
+    document.getElementById('games-view-covers').setAttribute('aria-pressed', gamesView === 'covers');
+    document.getElementById('games-view-list').setAttribute('aria-pressed', gamesView === 'list');
+    loadGames(true);
+}
+
+function csvCell(value) {
+    return `"${String(value ?? '').replaceAll('"', '""')}"`;
+}
+
+function csvGameRow(g) {
+    return [
+        g.name, g.source, (g.playtime || 0) / 3600, g.lastActivity,
+        g.completionStatus, g.favorite, g.hidden, (g.genres || []).join('; '),
+        (g.categories || []).join('; '), (g.tags || []).join('; '),
+        (g.developers || []).join('; '), (g.publishers || []).join('; '),
+        (g.platforms || []).join('; '), g.releaseDate,
+    ].map(csvCell).join(',');
+}
+
+async function downloadGamesCsv() {
+    const button = document.getElementById('games-download-csv');
+    button.disabled = true;
+    button.textContent = 'Preparing…';
+    try {
+        const allGames = [];
+        let offset = 0;
+        let total = 0;
+        do {
+            const data = await api(`/games?${gamesQuery(5000, offset)}`);
+            total = data.total;
+            allGames.push(...data.games);
+            offset += data.games.length;
+        } while (offset < total);
+
+        const header = ['Name', 'Source', 'Playtime hours', 'Last played', 'Status', 'Favorite', 'Hidden', 'Genres', 'Categories', 'Tags', 'Developers', 'Publishers', 'Platforms', 'Release date'];
+        const csv = [header.map(csvCell).join(','), ...allGames.map(csvGameRow)].join('\r\n');
+        const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `playnite-library-${new Date().toISOString().slice(0, 10)}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+    } catch (e) {
+        console.error('CSV export failed:', e);
+        toast(`CSV export failed: ${e.message}`);
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Download CSV';
+    }
+}
 
 async function loadGames(reset = true) {
     if (reset) {
         gamesOffset = 0;
         gamesAllLoaded = false;
+        document.getElementById('games-grid').innerHTML = '';
         document.getElementById('games-table').innerHTML = '';
     }
     if (gamesLoading || gamesAllLoaded) return;
@@ -297,33 +401,14 @@ async function loadGames(reset = true) {
     document.getElementById('games-loading').style.display = 'flex';
 
     try {
-        const search = document.getElementById('game-search').value;
-        const source = document.getElementById('game-source-filter').value;
-        const sort = document.getElementById('game-sort').value;
-
-        const params = new URLSearchParams({
-            limit: gamesLimit, offset: gamesOffset, sort,
-            descending: sort !== 'name' ? 'true' : 'false',
-        });
-        if (search) params.set('q', search);
-        if (source) params.set('source', source);
-
-        const data = await api(`/games?${params}`);
+        const data = await api(`/games?${gamesQuery(gamesLimit, gamesOffset)}`);
         gamesTotalCount = data.total;
         document.getElementById('games-count').textContent = data.total.toLocaleString();
         document.getElementById('games-info').innerHTML = `<span>${data.total.toLocaleString()} games</span>`;
 
-        const tbody = document.getElementById('games-table');
-        const html = data.games.map(g => `
-            <tr>
-                <td style="font-weight:500;color:var(--text-bright)">${esc(g.name)}</td>
-                <td>${g.source ? `<span class="badge badge-source">${esc(g.source)}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
-                <td style="font-family:var(--font-mono);font-size:11px">${formatHours(g.playtime)}</td>
-                <td style="font-size:11px">${timeAgo(g.lastActivity)}</td>
-                <td style="font-size:11px;color:var(--text-dim)">${g.completionStatus || '—'}</td>
-            </tr>
-        `).join('');
-        tbody.insertAdjacentHTML('beforeend', html);
+        const target = gamesView === 'covers' ? 'games-grid' : 'games-table';
+        const render = gamesView === 'covers' ? gameCard : gameListRow;
+        document.getElementById(target).insertAdjacentHTML('beforeend', data.games.map(render).join(''));
 
         gamesOffset += data.games.length;
         if (gamesOffset >= data.total || data.games.length < gamesLimit) gamesAllLoaded = true;
@@ -366,6 +451,10 @@ document.getElementById('game-search')?.addEventListener('input', () => {
 });
 document.getElementById('game-source-filter')?.addEventListener('change', () => loadGames(true));
 document.getElementById('game-sort')?.addEventListener('change', () => loadGames(true));
+document.getElementById('games-view-covers')?.addEventListener('click', () => setGamesView('covers'));
+document.getElementById('games-view-list')?.addEventListener('click', () => setGamesView('list'));
+document.getElementById('games-download-csv')?.addEventListener('click', downloadGamesCsv);
+setGamesView(gamesView);
 
 // ═══ Sync Log ═══
 

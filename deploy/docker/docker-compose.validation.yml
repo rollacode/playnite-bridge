@@ -2,7 +2,7 @@
 name: playnite-bridge-validation
 services:
   playnite-bridge:
-    image: playnite-bridge:1.5.3-headless.2
+    image: playnite-bridge:1.5.3-headless.5
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile

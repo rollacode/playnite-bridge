@@ -25,8 +25,9 @@ Review these upstream limitations before choosing this deployment:
   500 same-second updates. The included timestamp-plus-ID correction passes the
   1,000-record HTTP test. Concurrent writes still lack snapshot isolation, so
   compare complete identity sets during large initial imports.
-- The supplied dashboard searches the catalogue but displays a text table, not
-  artwork or individual game-detail pages. No replacement UI has been added.
+- The dashboard has cover and list library views when artwork has been uploaded
+  by a connected Playnite client, plus filtered CSV export. It does not provide
+  individual game-detail pages.
 
 See [the investigation](docs/UPSTREAM.md) for evidence and exact limits.
 Use a disposable test library first, not a large categorisation project.

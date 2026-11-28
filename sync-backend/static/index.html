@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Playnite Sync</title>
-    <link rel="stylesheet" href="style.css?v=1.3.2">
+    <link rel="stylesheet" href="style.css?v=1.5.3-headless.5">
 </head>
 <body>
     <!-- Status bar -->
@@ -178,21 +178,29 @@
                         <option value="lastplayed">Last Played</option>
                         <option value="added">Added</option>
                     </select>
+                    <div class="library-actions" role="group" aria-label="Library view">
+                        <button id="games-view-covers" class="btn-toolbar" type="button">Covers</button>
+                        <button id="games-view-list" class="btn-toolbar" type="button">List</button>
+                        <button id="games-download-csv" class="btn-toolbar" type="button">Download CSV</button>
+                    </div>
                 </div>
                 <div class="card">
-                    <div class="card-body no-pad" id="games-scroll-container" style="max-height:calc(100vh - 200px);overflow-y:auto">
-                        <table class="table-full">
-                            <thead>
-                                <tr>
-                                    <th>Title</th>
-                                    <th style="width:100px">Source</th>
-                                    <th style="width:90px">Playtime</th>
-                                    <th style="width:110px">Last Played</th>
-                                    <th style="width:110px">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody id="games-table"></tbody>
-                        </table>
+                    <div class="card-body no-pad library-scroll" id="games-scroll-container">
+                        <div class="game-grid" id="games-grid" aria-live="polite"></div>
+                        <div class="library-list" id="games-list-view" hidden>
+                            <table class="table-full">
+                                <thead>
+                                    <tr>
+                                        <th>Title</th>
+                                        <th style="width:100px">Source</th>
+                                        <th style="width:90px">Playtime</th>
+                                        <th style="width:110px">Last Played</th>
+                                        <th style="width:110px">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="games-table"></tbody>
+                            </table>
+                        </div>
                         <div id="games-loading" class="empty-state" style="display:none;padding:12px">
                             <span style="color:var(--text-muted)">Loading more...</span>
                         </div>
@@ -305,6 +313,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.3.2"></script>
+    <script src="app.js?v=1.5.3-headless.5"></script>
 </body>
 </html>
