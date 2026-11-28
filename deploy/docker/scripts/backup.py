@@ -162,7 +162,7 @@ def main():
         args.destination.mkdir(parents=False, exist_ok=False, mode=0o700)
         unpack(args.archive.resolve(), args.destination.resolve())
         print("Restored and verified into:", args.destination.resolve())
-        print("Service not started. Set ownership on data/, review deployment/, then follow docs/OPERATIONS.md.")
+        print("Service not started. Set ownership on data/ and place it in a deployment before starting Compose.")
 
 
 if __name__ == "__main__":
