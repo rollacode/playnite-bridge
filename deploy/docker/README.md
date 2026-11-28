@@ -40,7 +40,6 @@ Use a disposable test library first, not a large categorisation project.
 | `docker-compose.yml` | Production template: private bridge, loopback port, persistent bind mount |
 | `docker-compose.validation.yml` | Separate disposable test project on port 29822 |
 | `config.toml` | Verified upstream TOML settings; SQLite and artwork under `/data` |
-| `.env.example` | Compose paths, image references and published port |
 | `../../sync-backend/` | Optional GUI dependencies, graceful headless shutdown, avoid logging secrets |
 | `Dockerfile.dockerignore` | Restricts build context to backend source, license and version record |
 | `scripts/backup.py` | Stop/copy/restart backup; verified archive; restore into a new directory |
@@ -68,10 +67,10 @@ If there is no listener, continue:
 ```bash
 validation_root=$(mktemp -d /var/tmp/playnite-bridge-validation.XXXXXX)
 sudo install -d -o 10001 -g 10001 -m 0700 "$validation_root/data"
-printf 'VALIDATION_DATA_PATH=%s/data\n' "$validation_root" > "$validation_root/test.env"
+printf 'VALIDATION_DATA_PATH=%s/data\n' "$validation_root" > "$validation_root/compose-vars"
 printf 'Test directory: %s\n' "$validation_root"
 
-sudo docker compose --env-file "$validation_root/test.env" \
+sudo docker compose --env-file "$validation_root/compose-vars" \
   -f docker-compose.validation.yml build
 ```
 
@@ -79,7 +78,7 @@ sudo docker compose --env-file "$validation_root/test.env" \
 Only after a successful build:
 
 ```bash
-sudo docker compose --env-file "$validation_root/test.env" \
+sudo docker compose --env-file "$validation_root/compose-vars" \
   -f docker-compose.validation.yml up -d --wait --wait-timeout 120
 
 python3 tests/http_validation.py http://127.0.0.1:29822 --allow-test-data
@@ -93,12 +92,13 @@ the test. No real storefront credentials are needed.
 After recording results, stop only this test project:
 
 ```bash
-sudo docker compose --env-file "$validation_root/test.env" \
+sudo docker compose --env-file "$validation_root/compose-vars" \
   -f docker-compose.validation.yml down
 ```
 
 The test directory remains for inspection. Do not copy its database to production.
-If you lose the terminal variable, use the printed directory path for `test.env`.
+If you lose the terminal variable, use the printed directory path for
+`compose-vars`.
 The production installation is a separate, owner-controlled step in
 [OPERATIONS.md](docs/OPERATIONS.md).
 
@@ -113,7 +113,7 @@ active validation instance. See OPERATIONS.md for the exact owner-run procedure.
 ```bash
 cd /path/to/playnite-bridge/deploy/docker
 python3 tests/source_checks.py
-docker compose --env-file .env.example config --quiet
+docker compose config --quiet
 ```
 
 The source checks exercise the corrected SQL pagination and backup recovery.
@@ -126,6 +126,7 @@ The upstream base is recorded in `UPSTREAM_VERSION`; record the tested fork comm
 as well before deployment. Cargo uses the unchanged upstream
 lockfile with `--locked`; Rust is pinned to 1.94.0. The Docker base tags and Debian
 package repositories can change: this is not a byte-for-byte reproducible image.
-After a successful build, record/pin base image digests in `.env`, save the tested
-image and archive this entire deployment bundle as described in OPERATIONS.md.
+After a successful build, record/pin base image digests in deployment records,
+save the tested image and archive this entire deployment bundle as described in
+OPERATIONS.md.
 There is no automatic tracking of upstream `main` or automatic container updater.

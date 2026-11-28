@@ -24,7 +24,7 @@ the same commit; no newer production code was substituted.
 - Config is TOML, not environment-expanded: `[server] host/port`, `[database]
   path. Default is `0.0.0.0:19822` and relative `./playnite-sync.db`.
   `RUST_LOG` configures tracing. `HOME` is deployment housekeeping, not a backend
-  data-path setting. `.env.example` variables belong to Compose only.
+  data-path setting.
 - Discovery and sync config structs exist but their tuning fields are unused.
   Do not rely on `max_push_batch` or `log_retention_days` to enforce limits.
 - Static files are committed HTML/CSS/JS, served by tower-http `ServeDir`.

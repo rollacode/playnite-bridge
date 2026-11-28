@@ -24,7 +24,7 @@ services:
       - "${PLAYNITE_BIND_IP:-127.0.0.1}:${PLAYNITE_PORT:-19822}:19822/tcp"
     volumes:
       - type: bind
-        source: ${PLAYNITE_DATA_PATH:?Set PLAYNITE_DATA_PATH in .env}
+        source: ${PLAYNITE_DATA_PATH:-./data}
         target: /data
         bind:
           create_host_path: false

@@ -6,22 +6,17 @@ and access-control limitations in UPSTREAM.md have been reviewed.
 
 ## Install after validation
 
-The paths below are conventional Linux examples. Choose paths appropriate for
-your host and update both `.env` and the commands consistently. No particular
+The default data directory is `./data` beside the Compose file. No particular
 stack-directory layout or existing backup service is required.
 
-Use a new deployment directory; never copy over an existing stack. The example
-data path `/var/lib/playnite-bridge` is a proposed location, not a claim
-that it already exists. Keep the repository checkout and its build context
-together. Run Compose from its deployment directory throughout this guide.
+Use a new deployment directory; never copy over an existing stack. Keep the
+repository checkout and its build context together. Run Compose from its
+deployment directory throughout this guide.
 
-Copy `.env.example` to `.env`, then restrict it and edit the data path:
+Create the default local data directory, then validate and build:
 
 ```bash
-cp .env.example .env
-chmod 600 .env
-nano .env
-sudo install -d -o 10001 -g 10001 -m 0700 /var/lib/playnite-bridge
+sudo install -d -o 10001 -g 10001 -m 0700 data
 chmod 644 config.toml
 sudo docker compose config --quiet
 sudo docker compose build
@@ -61,9 +56,9 @@ leave enough free space for the snapshot, compressed archive and verification
 copy. Do not run other maintenance or updates concurrently.
 
 The printed archive and its `.sha256` sidecar belong together. Archives contain
-client credentials and any `.env` settings. Keep permissions restricted, encrypt
-off-host copies, and do not commit them. The checksum detects corruption, not
-malicious replacement by someone able to replace both files.
+client credentials and private runtime state. Keep permissions restricted,
+encrypt off-host copies, and do not commit them. The checksum detects corruption,
+not malicious replacement by someone able to replace both files.
 
 Verify a specific archive (replace the filename):
 
@@ -90,7 +85,7 @@ container by accident:
 ```bash
 sudo python3 scripts/backup.py \
   --compose-file docker-compose.validation.yml \
-  --env-file /path/to/validation/test.env \
+  --env-file /path/to/validation/compose-vars \
   backup /path/to/validation/backups
 ```
 
@@ -109,18 +104,18 @@ Stop the production service before switching its data path:
 
 ```bash
 sudo docker compose stop --timeout 60 playnite-bridge
-sudo chown -R 10001:10001 /var/lib/playnite-bridge-restore-TEST/data
-sudo chmod 700 /var/lib/playnite-bridge-restore-TEST/data
-nano .env
+mv data "data.pre-restore-$(date +%Y%m%dT%H%M%S)"
+sudo mv /var/lib/playnite-bridge-restore-TEST/data ./data
+sudo chown -R 10001:10001 data
+sudo chmod 700 data
 ```
 
-Set `PLAYNITE_DATA_PATH` to the restored `data/` directory. Review the archived
-configuration and image identity privately; use the matching application image
-and schema version. Do not blindly run archived deployment files. Start with
-`sudo docker compose up -d --wait --wait-timeout 120`. Verify game counts,
-artwork, registrations, existing client reconnection and a new test edit.
-Keep the original directory until recovery is proven. For a rehearsal, use an
-isolated Compose project and a different loopback port, without real clients.
+Review the archived configuration and image identity privately; use the matching
+application image and schema version. Do not blindly run archived deployment
+files. Start with `sudo docker compose up -d --wait --wait-timeout 120`. Verify
+game counts, artwork, registrations, existing client reconnection and a new test
+edit. Keep the original directory until recovery is proven. For a rehearsal, use
+an isolated Compose project and a different loopback port, without real clients.
 
 For an isolated validation restore, first restore the archive to `RESTORE_ROOT`,
 then create an environment file outside the repository with the restored data
@@ -130,9 +125,9 @@ ownership before starting it:
 ```bash
 sudo chown -R 10001:10001 /path/to/RESTORE_ROOT/data
 printf 'VALIDATION_DATA_PATH=%s/data\nVALIDATION_PORT=39822\n' \
-  /path/to/RESTORE_ROOT > /path/to/RESTORE_ROOT/restore.env
+  /path/to/RESTORE_ROOT > /path/to/RESTORE_ROOT/restore-compose-vars
 sudo docker compose --project-name playnite-bridge-restore \
-  --env-file /path/to/RESTORE_ROOT/restore.env \
+  --env-file /path/to/RESTORE_ROOT/restore-compose-vars \
   -f docker-compose.validation.yml up -d --wait --wait-timeout 120
 curl --fail http://127.0.0.1:39822/api/dashboard/overview
 ```
@@ -150,8 +145,9 @@ Compose file followed by `down`. It has its own network and no Docker volume.
    replace a working image automatically with an updater.
 3. Take a verified production backup. Retain the old image locally and preferably
    export it with `docker image save` into the protected backup directory.
-4. Change `PLAYNITE_IMAGE` to the tested new tag and run `docker compose up -d
-   --no-build --wait --wait-timeout 120`. The bind mount retains application data.
+4. Build and retain a distinctly tagged tested image, then run `docker compose
+   up -d --no-build --wait --wait-timeout 120`. The bind mount retains application
+   data.
 5. Check startup, health, clients, representative metadata and artwork.
 
 Upstream applies embedded SQL migrations at startup. There is no documented
@@ -160,9 +156,9 @@ pre-upgrade backup into a new directory with the previous image. Simply starting
 an older binary against a newer database is not a safe rollback.
 
 Rust and crate resolution are pinned, but base-image tags and Debian packages can
-change. For stronger reproducibility, record/pin the resolved image digests in
-`RUST_IMAGE` and `RUNTIME_IMAGE`, preserve the tested runtime image, and record
-the fork commit. No byte-for-byte reproducibility is claimed.
+change. For stronger reproducibility, record/pin the resolved image digests,
+preserve the tested runtime image, and record the fork commit. No byte-for-byte
+reproducibility is claimed.
 
 ## Restart, reboot and troubleshooting
 

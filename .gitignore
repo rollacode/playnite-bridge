@@ -49,7 +49,6 @@ NUL
 ## Self-hosted runtime state
 .env
 .env.*
-!.env.example
 **/target/
 __pycache__/
 *.pyc
