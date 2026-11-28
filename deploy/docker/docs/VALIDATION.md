@@ -56,6 +56,7 @@ establishes that the Rust regression tests passed. The second HTTP run reported:
 | Restart and forced recreation | Passed; 1,000 games and two clients persisted |
 | Runtime restrictions | Passed; non-root process, read-only root filesystem, writable `/data` and `/tmp` |
 | Live backup | Passed; validation service stopped/restarted and produced a verified archive |
+| Isolated restore rehearsal | Passed; restored data started separately and retained 1,000 games and two clients |
 
 The rerun validates the demonstrated stable-dataset pagination case. It does not
 establish snapshot isolation for concurrent writes or physical-client behaviour.
@@ -75,7 +76,7 @@ build output and the HTTP test's JSON output. Do not share credentials.
 - [x] Restart/recreation preserves the validation data (1,000 games and two clients).
 - [x] Owner-run backup stops/copies/restarts correctly and creates a verified archive.
 - [x] Restore archive verification succeeds into a new directory without touching the active container.
-- [ ] Start the restored data as a separate Compose project and loopback port.
+- [x] Start the restored data as a separate Compose project and loopback port; 1,000 games and two clients persist.
 - [ ] Existing clients reconnect after restoration without re-registering.
 - [ ] Private route works from desktop, secondary client and phone; an unauthorised device
       cannot reach it. No public forwarding or public reverse-proxy route exists.
